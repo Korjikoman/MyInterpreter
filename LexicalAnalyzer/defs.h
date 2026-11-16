@@ -21,6 +21,7 @@ typedef char TypeMod[MAX_TEXT];
 #define TIdent 20
 #define TConsInt 21
 #define TConsBool 22
+#define TConsDouble 23
 
 // Специальные знаки.
 #define TDot 30
@@ -65,6 +66,7 @@ inline const char* tokenTypeName(const int type) {
         case TIdent: return "TIdent";
         case TConsInt: return "TConsInt";
         case TConsBool: return "TConsBool";
+        case TConsDouble: return "TConsDouble";
         case TDot: return "TDot";
         case TComma: return "TComma";
         case TSemicolon: return "TSemicolon";

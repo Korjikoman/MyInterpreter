@@ -12,7 +12,6 @@ private:
     TScaner* sc; // сканер, из которого получаем очередные лексемы
     SemTreeControl semanticTree;
     Node* currentFunction = nullptr;
-    Node* currentClass = nullptr;
     bool currentFunctionHasReturn = false;
 
     // Программа, описания классов и переменных, функция main.
@@ -20,14 +19,13 @@ private:
     void externalDescription();
     void mainProgram();
     void classDescription();
-    void classMember();
+    Node* classMember(Node* member);
     void predeclareClassMembers();
     void skipClassMethodBody();
     void skipFieldInitializer();
-    ValueType type();
+    ValueType type(bool resolveNamedType = true);
     void dataDescription();
-    void declarator(ValueType declaredType, bool addToTree = true);
-    void fieldTail(ValueType declaredType, const std::string& firstName);
+    void declarator(ValueType declaredType);
 
     // Составной оператор, его элементы и отдельные операторы.
     void block(bool reuseCurrentScope = false);

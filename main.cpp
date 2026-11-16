@@ -53,6 +53,11 @@ int main(int argc, char* argv[]) {
         TScaner syntaxScanner(fileName);
         TDiagram diagram(&syntaxScanner);
         diagram.S_progr();
+        const int semanticErrors = syntaxScanner.getSemanticErrorCount();
+        if (semanticErrors != 0) {
+            std::cout << "\nСемантический анализ завершён. Ошибок: " << semanticErrors << '\n';
+            return 2;
+        }
         std::cout << "Синтаксический и семантический анализ завершён: ошибок нет.\n\n"
                   << "Семантическое дерево:\n";
         diagram.printSemanticTree(std::cout);

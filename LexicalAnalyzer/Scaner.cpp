@@ -3,7 +3,6 @@
 #include <cstring>
 #include <fstream>
 #include <iostream>
-#include <sstream>
 #include <stdexcept>
 #include <string>
 
@@ -73,11 +72,17 @@ void TScaner::printError(const char* message, const char* lexeme) const {
     std::cout << '\n';
 }
 
-void TScaner::semanticError(const std::string& message) const {
-    std::ostringstream out;
-    out << "семантическая ошибка (строка " << tokenLine
-        << ", столбец " << tokenColumn << "): " << message;
-    throw std::runtime_error(out.str());
+void TScaner::semanticError(const std::string& message) {
+    ++semanticErrors;
+    std::cerr << "Семантическая ошибка (строка " << tokenLine
+              << ", столбец " << tokenColumn << "): " << message << '\n';
+}
+
+void TScaner::semanticWarning(const std::string& message) const {
+    constexpr const char* yellow = "\x1b[33m";
+    constexpr const char* resetColor = "\x1b[0m";
+    std::cerr << yellow << "Семантическое предупреждение (строка " << tokenLine
+              << ", столбец " << tokenColumn << "): " << message << resetColor << '\n';
 }
 
 bool TScaner::skipIgnored(LEX lexeme) {
@@ -177,12 +182,19 @@ int TScaner::Scaner(LEX lexeme) {
         return TIdent;
     }
 
-    // Ветвь "цифра": только беззнаковые целые десятичные константы.
+    // Десятичные константы: целые и вещественные (4.56, .5, 4.).
     // '+' и '-' будут отдельными лексемами; унарный смысл определит синтаксический анализатор.
-    if (isDigit(current())) {
-        do {
+    if (isDigit(current()) || (current() == '.' && isDigit(next()))) {
+        while (isDigit(current())) {
             take();
-        } while (isDigit(current()));
+        }
+        if (current() == '.') {
+            take();
+            while (isDigit(current())) {
+                take();
+            }
+            return finish(TConsDouble);
+        }
         return finish(TConsInt);
     }
 

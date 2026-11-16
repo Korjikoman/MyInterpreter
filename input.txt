@@ -1,36 +1,27 @@
-class Engine {
-    int power;
-
-    int getPower(){
-        {int x;}
-        {int y; {int z;}}
-        return power;
-    }
-    int f(){{{int a; {return 5;int d;} int c;}}}
+class Meter {
+    double reading = 8;
+    bool enabled = true;
 };
 
-class Car {
-    Engine engine;
-    int speed;
+class Station {
+    Meter meter;
+    int serial = 7;
 
-    int getSpeed() {
-        return speed;
+
+    bool online() {
+        return true;
     }
 };
-
-Car car;
 
 int main() {
-    int counter = 0;
-    bool ready = true;
-
-    car.speed = counter + 60;
-    counter = car.engine.getPower();
-
-    for (counter = 0; counter < 3; counter = counter + 1) {
-        {bool ready = false;}
-        ;
-    }
-
-    return 0;
+    Station station;
+    int Station;
+    Station st;
+    Meter backup;
+    double value = 0;
+    bool ready = false;
+    double z = 3.45;
+    int zs = z;
+    int i = 0;
+    return i;
 }

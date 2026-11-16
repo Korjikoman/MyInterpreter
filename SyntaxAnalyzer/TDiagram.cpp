@@ -134,21 +134,17 @@ void TDiagram::classDescription() {
     expect(TLBrace);
 
     const TScaner::Position bodyStart = sc->getPosition();
-    Node* enclosingClass = currentClass;
-    currentClass = classNode;
     predeclareClassMembers();
     classNode->complete = true;
     sc->setPosition(bodyStart);
 
-    while (lookForward() != TRBrace) {
-        if (lookForward() == TEnd) {
-            unexpected(sc, "член класса или }");
-        }
-        classMember();
+    // Порядок объявлений связывает каждое тело с его узлом даже при повторе имени.
+    Node* member = classNode->right->left;
+    while (member != nullptr) {
+        member = classMember(member);
     }
     expect(TRBrace);
     expect(TSemicolon);
-    currentClass = enclosingClass;
     semanticTree.SetCurrentTree(classNode);
 }
 
@@ -213,46 +209,50 @@ void TDiagram::skipFieldInitializer() {
     }
 }
 
-// Поле и метод имеют общий префикс «тип ident». После него '(' означает
-// метод без параметров; иначе fieldTail() разбирает остаток объявления поля.
-void TDiagram::classMember() {
-    const ValueType memberType = type();
-    const std::string memberName = consume(TIdent);
-    Node* member = semanticTree.FindRightDown(currentClass, memberName);
-    if (member == nullptr) {
-        sc->semanticError("внутренняя ошибка: заголовок члена '" + memberName + "' не зарегистрирован");
-    }
-    semanticTree.SetCurrentTree(member);
+// После заголовка проверяем тело метода или инициализаторы полей.
+Node* TDiagram::classMember(Node* member) {
+    type(false);
+    expect(TIdent);
 
-    // Общий префикс поля и метода уже прочитан: <Тип> ident.
-    // Скобка выбирает метод без параметров; иначе идёт описание поля.
     if (lookForward() == TLParen) {
-        Node* method = member;
         expect(TLParen);
         expect(TRParen);
-        semanticTree.enterScope(method);
-        Node* enclosingFunction = currentFunction;
-        const bool enclosingHasReturn = currentFunctionHasReturn;
-        currentFunction = method;
+        semanticTree.enterScope(member);
+        currentFunction = member;
         currentFunctionHasReturn = false;
         block(true);
-        semanticTree.checkFunctionEnd(method, currentFunctionHasReturn);
-        currentFunction = enclosingFunction;
-        currentFunctionHasReturn = enclosingHasReturn;
-        semanticTree.SetCurrentTree(method);
-    } else {
-        fieldTail(memberType, memberName);
+        semanticTree.checkFunctionEnd(member, currentFunctionHasReturn);
+        currentFunction = nullptr;
+        semanticTree.SetCurrentTree(member);
+        return member->left;
     }
+
+    while (true) {
+        semanticTree.SetCurrentTree(member);
+        if (lookForward() == TAssign) {
+            expect(TAssign);
+            semanticTree.checkAssignment(member->type, expression());
+        }
+        member = member->left;
+        if (lookForward() != TComma) break;
+        expect(TComma);
+        expect(TIdent);
+    }
+    expect(TSemicolon);
+    return member;
 }
 
 
-ValueType TDiagram::type() {
+ValueType TDiagram::type(const bool resolveNamedType) {
     const int token = lookForward();
     switch (token) {
         case TInt: expect(TInt); return {DataType::Int};
         case TBool: expect(TBool); return {DataType::Bool};
         case TDouble: expect(TDouble); return {DataType::Double};
-        case TIdent: return semanticTree.namedType(consume(TIdent));
+        case TIdent: {
+            const std::string name = consume(TIdent);
+            return resolveNamedType ? semanticTree.namedType(name) : ValueType{};
+        }
         default: unexpected(sc, "тип int, bool, double или имя класса");
     }
 }
@@ -271,36 +271,13 @@ void TDiagram::dataDescription() {
 
 // Один объявитель: имя переменной и необязательная инициализация '= выражение'.
 // Запятую и ';' оставляет вызывающей функции.
-void TDiagram::declarator(const ValueType declaredType, const bool addToTree) {
+void TDiagram::declarator(const ValueType declaredType) {
     const std::string name = consume(TIdent);
-    if (addToTree) {
-        semanticTree.declareVariable(name, declaredType);
-    } else {
-        Node* member = semanticTree.FindRightDown(currentClass, name);
-        if (member == nullptr) {
-            sc->semanticError("внутренняя ошибка: поле '" + name + "' не зарегистрировано");
-        }
-        semanticTree.SetCurrentTree(member);
-    }
+    const Node* variable = semanticTree.declareVariable(name, declaredType);
     if (lookForward() == TAssign) {
         expect(TAssign);
-        semanticTree.checkAssignment(declaredType, expression());
+        semanticTree.checkAssignment(variable->type, expression());
     }
-}
-
-// было int x = 5, y, z = 10;
-// разбираем остаток = 5, y, z = 10;
-void TDiagram::fieldTail(const ValueType declaredType, const std::string& firstName) {
-    (void)firstName;
-    if (lookForward() == TAssign) {
-        expect(TAssign);
-        semanticTree.checkAssignment(declaredType, expression());
-    }
-    while (lookForward() == TComma) {
-        expect(TComma);
-        declarator(declaredType, false);
-    }
-    expect(TSemicolon);
 }
 
 void TDiagram::block(const bool reuseCurrentScope) {
@@ -513,6 +490,9 @@ ValueType TDiagram::primary() {
     if (first == TConsInt) {
         expect(TConsInt);
         return {DataType::Int};
+    } else if (first == TConsDouble) {
+        expect(TConsDouble);
+        return {DataType::Double};
     } else if (first == TConsBool) {
         expect(TConsBool);
         return {DataType::Bool};
@@ -524,7 +504,7 @@ ValueType TDiagram::primary() {
     } else if (first == TIdent) {
         return operand();
     } else {
-        unexpected(sc, "целая/логическая константа, ident или (выражение)");
+        unexpected(sc, "числовая/логическая константа, ident или (выражение)");
     }
 }
 

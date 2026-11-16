@@ -19,6 +19,7 @@ struct Node {
     ObjectType objectType = ObjectType::Empty;
     ValueType type;
     bool complete = false; // все поля и заголовки методов класса уже прочитаны
+    bool visible = true;   // повторное объявление не участвует в поиске имени
 
     Node* up = nullptr;    // родитель
     Node* left = nullptr;  // следующее объявление В ТОЙ ЖЕ области

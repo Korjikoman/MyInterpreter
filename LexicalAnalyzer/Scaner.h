@@ -14,6 +14,8 @@ private:
     int tokenLine = 1;          // строка начала последней лексемы
     int tokenColumn = 1;        // столбец начала последней лексемы
 
+    int semanticErrors = 0;
+
     void getData(const char* fileName);
     char current() const;
     char next() const;
@@ -41,8 +43,10 @@ public:
     // Диагностика не завершает программу: main сможет показать все ошибки.
     void printError(const char* message, const char* lexeme) const;
 
-    // Семантическая ошибка относится к последней прочитанной лексеме.
-    [[noreturn]] void semanticError(const std::string& message) const;
+    // Семантическая диагностика относится к последней прочитанной лексеме.
+    void semanticError(const std::string& message);
+    void semanticWarning(const std::string& message) const;
+    int getSemanticErrorCount() const { return semanticErrors; }
 
     std::size_t getUK() const { return uk; }
     Position getPosition() const {

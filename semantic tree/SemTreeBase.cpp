@@ -53,7 +53,7 @@ Node* SemTreeBase::enterBlock() {
 
 Node* SemTreeBase::FindUpOneLevel(const std::string& id) const {
     for (Node* node = current; node != nullptr; node = node->up) {
-        if (node->objectType != ObjectType::Empty && node->id == id) return node;
+        if (node->visible && node->objectType != ObjectType::Empty && node->id == id) return node;
         // Правый переход означает границу области. Выше искать повторы нельзя.
         if (node->up != nullptr && node->up->right == node) break;
     }
@@ -63,7 +63,7 @@ Node* SemTreeBase::FindUpOneLevel(const std::string& id) const {
 Node* SemTreeBase::FindRightDown(Node* owner, const std::string& id) const {
     // Идём только по цепочке членов. В локальные данные методов не заходим.
     for (Node* node = owner->right; node != nullptr; node = node->left) {
-        if (node->objectType != ObjectType::Empty && node->id == id) return node;
+        if (node->visible && node->objectType != ObjectType::Empty && node->id == id) return node;
     }
     return nullptr;
 }
@@ -77,7 +77,7 @@ Node* SemTreeBase::FindUp(const std::string& id) const {
             Node* member = FindRightDown(node->up, id);
             if (member != nullptr) return member;
         }
-        if (node->objectType != ObjectType::Empty && node->id == id) return node;
+        if (node->visible && node->objectType != ObjectType::Empty && node->id == id) return node;
     }
     return nullptr;
 }
@@ -87,7 +87,7 @@ void SemTreeBase::copyMembers(const Node* source, Node* object) {
     object->right->up = object;
     Node* tail = object->right;
     for (const Node* member = source->right; member != nullptr; member = member->left) {
-        if (member->objectType == ObjectType::Empty) continue;
+        if (!member->visible || member->objectType == ObjectType::Empty) continue;
         Node* copy = new Node;
         copy->id = member->id;
         copy->objectType = member->objectType;

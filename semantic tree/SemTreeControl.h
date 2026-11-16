@@ -7,7 +7,8 @@
 class SemTreeControl : public SemTreeBase {
 private:
     TScaner* sc;
-    void checkDuplicate(const std::string& id) const;
+    bool checkUniqueName(const std::string& id) const;
+    bool checkVariableName(const std::string& id) const;
     static bool isScalar(ValueType type);
 
 public:
