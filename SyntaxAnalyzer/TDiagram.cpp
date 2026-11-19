@@ -1,9 +1,9 @@
 #include "TDiagram.h"
 
+#include <iostream>
+#include <queue>
 #include <sstream>
 #include <stdexcept>
-
-namespace {
 
 bool isTypeStart(const int token) {
     return token == TInt || token == TBool || token == TDouble || token == TIdent;
@@ -30,13 +30,8 @@ bool isTypeStart(const int token) {
     fail(sc, expected, actual, lexeme);
 }
 
-}
-
 // Заглядывает на offset лексем вперёд, не меняя положение сканера.
 int TDiagram::lookForward(const int offset) {
-    if (offset < 0) {
-        throw std::invalid_argument("смещение при просмотре вперёд не может быть отрицательным");
-    }
 
     const TScaner::Position saved = sc->getPosition();
     LEX lexeme{};
@@ -118,7 +113,7 @@ void TDiagram::mainProgram() {
     semanticTree.enterScope(mainNode);
     currentFunction = mainNode;
     currentFunctionHasReturn = false;
-    block(true);
+    block(mainNode);
     semanticTree.checkFunctionEnd(mainNode, currentFunctionHasReturn);
     currentFunction = nullptr;
     semanticTree.SetCurrentTree(mainNode);
@@ -220,7 +215,7 @@ Node* TDiagram::classMember(Node* member) {
         semanticTree.enterScope(member);
         currentFunction = member;
         currentFunctionHasReturn = false;
-        block(true);
+        block(member);
         semanticTree.checkFunctionEnd(member, currentFunctionHasReturn);
         currentFunction = nullptr;
         semanticTree.SetCurrentTree(member);
@@ -231,7 +226,8 @@ Node* TDiagram::classMember(Node* member) {
         semanticTree.SetCurrentTree(member);
         if (lookForward() == TAssign) {
             expect(TAssign);
-            semanticTree.checkAssignment(member->type, expression());
+            TData res = expression();
+            assignValue(member, res);
         }
         member = member->left;
         if (lookForward() != TComma) break;
@@ -270,27 +266,138 @@ void TDiagram::dataDescription() {
 }
 
 // Один объявитель: имя переменной и необязательная инициализация '= выражение'.
-// Запятую и ';' оставляет вызывающей функции.
 void TDiagram::declarator(const ValueType declaredType) {
     const std::string name = consume(TIdent);
-    const Node* variable = semanticTree.declareVariable(name, declaredType);
+    Node* variable = semanticTree.declareVariable(name, declaredType);
     if (lookForward() == TAssign) {
         expect(TAssign);
-        semanticTree.checkAssignment(variable->type, expression());
+        TData result = expression();
+        assignValue(variable, result);
+
     }
 }
 
-void TDiagram::block(const bool reuseCurrentScope) {
+
+void TDiagram::assignValue(Node* variable, const TData& result) {
+    const ValueType targetType = semanticTree.variableType(variable);
+    if (targetType.kind == DataType::Unknown || result.type.kind == DataType::Unknown) return;
+    semanticTree.checkAssignment(targetType, result.type);
+    switch (variable->data.type.kind) {
+            case DataType::Int: {
+                if (result.type.kind == DataType::Int) {
+                    variable->data.value.DataAsInt = result.value.DataAsInt;
+                }
+                else if (result.type.kind == DataType::Double) {
+                    variable->data.value.DataAsInt = static_cast<int>( result.value.DataAsDouble);
+                }
+                else if (result.type.kind == DataType::Bool) {
+                    variable->data.value.DataAsInt = static_cast<int>( result.value.DataAsBool);
+                } else {
+                    return;
+                }
+                break;
+            }
+            case DataType::Double: {
+                if (result.type.kind == DataType::Int) {
+                    variable->data.value.DataAsDouble = static_cast<double>( result.value.DataAsInt);
+                }
+                else if (result.type.kind == DataType::Double) {
+                    variable->data.value.DataAsDouble =  result.value.DataAsDouble;
+                }
+                else if (result.type.kind == DataType::Bool) {
+                    variable->data.value.DataAsDouble = static_cast<double>( result.value.DataAsBool);
+                } else {
+                    return;
+                }
+                break;
+            }
+
+            case DataType::Bool: {
+                if (result.type.kind == DataType::Int) {
+                    variable->data.value.DataAsBool =  result.value.DataAsInt != 0;
+                }
+                else if (result.type.kind == DataType::Double) {
+                    variable->data.value.DataAsBool =  result.value.DataAsDouble != 0.0;
+                }
+                else if (result.type.kind == DataType::Bool) {
+                    variable->data.value.DataAsBool =  result.value.DataAsBool;
+                } else {
+                    return;
+                }
+                break;
+            }
+            default: {
+                return;
+            }
+        }
+
+        variable->initialized = true;
+}
+
+int treeMemoryConsumption(Node * root) {
+    int totalBytes = 0;
+    std::queue<std::pair<const Node*, bool>> pending;
+    pending.emplace(root, false);
+
+    while (!pending.empty()) {
+        const auto [node, inClassDefinition] = pending.front();
+        pending.pop();
+
+        if (!inClassDefinition && node->objectType == ObjectType::Variable) {
+            switch (node->data.type.kind) {
+                case DataType::Int: {
+                    totalBytes += sizeof(int);
+                    break;
+                }
+                case DataType::Bool: {
+                    totalBytes += sizeof(bool);
+                    break;
+                }
+                case DataType::Double: {
+                    totalBytes += sizeof(double);
+                    break;
+                }
+                default:
+                    break;
+            }
+        }
+
+
+        if (node->left != nullptr) {
+            pending.emplace(node->left, inClassDefinition);
+        }
+
+        if (node->right != nullptr) {
+            const bool childInClassDefinition = node->objectType == ObjectType::ClassType
+            || (inClassDefinition && node->objectType != ObjectType::Function);
+            pending.emplace(node->right,childInClassDefinition);
+        }
+    }
+
+    return totalBytes;
+}
+
+void TDiagram::printSnapshot() {
+    Node* root = semanticTree.getRoot();
+    semanticTree.printTree(std::cout);
+    int bytes = treeMemoryConsumption(root);
+    std::cout << "Memory consumption: " << bytes << " bytes" << std::endl;
+}
+
+void TDiagram::block(Node * member) {
     expect(TLBrace);
-    Node* boundary = reuseCurrentScope ? nullptr : semanticTree.enterBlock();
+    printSnapshot();
     while (lookForward() != TRBrace) {
         if (lookForward() == TEnd) {
             unexpected(sc, "описание, оператор или }");
         }
         blockElement();
     }
+    printSnapshot();
     expect(TRBrace);
-    if (boundary != nullptr) semanticTree.SetCurrentTree(boundary);
+    semanticTree.leaveScope(member);
+    printSnapshot();
+
 }
 
 
@@ -308,7 +415,7 @@ void TDiagram::blockElement() {
 void TDiagram::statement() {
     switch (lookForward()) {
         case TSemicolon: expect(TSemicolon); break; // пустой оператор
-        case TLBrace: block(); break;
+        case TLBrace: block(semanticTree.enterBlock()); break;
         case TFor: forStatement(); break;
         case TReturn: returnStatement(); break;
         case TIdent: identifierStatement(); break;
@@ -318,21 +425,22 @@ void TDiagram::statement() {
 
 // присваивание
 void TDiagram::assignment() {
-    const ValueType targetType = leftValue();
+    Node* variable = identifierPath();
     expect(TAssign);
-    semanticTree.checkAssignment(targetType, expression());
+    TData result = expression();
+    assignValue(variable, result);
 }
 
 
 void TDiagram::forStatement() {
-    expect(TFor);
-    expect(TLParen);
-    if (lookForward() != TSemicolon) {
+    expect(TFor); // 'for'
+    expect(TLParen);  // '('
+    if (lookForward() != TSemicolon) {  // not ';'
         assignment();
     }
     expect(TSemicolon);
     if (lookForward() != TSemicolon) {
-        semanticTree.checkCondition(expression());
+        semanticTree.checkCondition(expression().type);
     }
     expect(TSemicolon);
     if (lookForward() != TRParen) {
@@ -345,7 +453,7 @@ void TDiagram::forStatement() {
 // После return обязательно идёт выражение, затем ';'.
 void TDiagram::returnStatement() {
     expect(TReturn);
-    semanticTree.checkReturn(currentFunction, expression());
+    semanticTree.checkReturn(currentFunction, expression().type);
     currentFunctionHasReturn = true;
     expect(TSemicolon);
 }
@@ -373,9 +481,9 @@ void TDiagram::methodCall() {
 void TDiagram::identifierStatement() {
     Node* node = identifierPath();
     if (lookForward() == TAssign) {
-        const ValueType targetType = semanticTree.variableType(node);
         expect(TAssign);
-        semanticTree.checkAssignment(targetType, expression());
+        TData result = expression();
+        assignValue(node, result);
         expect(TSemicolon);
     } else if (lookForward() == TLParen) {
         semanticTree.callType(node);
@@ -397,108 +505,148 @@ Node* TDiagram::identifierPath() {
 }
 
 // Вход в иерархию приоритетов. Самый внешний уровень -- логическое ИЛИ.
-ValueType TDiagram::expression() {
+TData TDiagram::expression() {
     return logicalOr();
 }
 
 // Сначала разбирает левое логическое И, затем повторяет пары «|| И».
 // Цикл заменяет левую рекурсию исходной КС-грамматики.
-ValueType TDiagram::logicalOr() {
-    ValueType result = logicalAnd();
+TData TDiagram::logicalOr() {
+    TData result = logicalAnd();
     while (lookForward() == TOr) {
         const int operation = lookForward();
         expect(operation);
-        result = semanticTree.binaryType(operation, result, logicalAnd());
+        TData right = logicalAnd();
+        if (result.type.kind == DataType::Unknown ||
+            right.type.kind == DataType::Unknown ||
+            semanticTree.getDataBinary(&result, &right, operation) == nullptr) {
+            result = {};
+        }
     }
     return result;
 }
 
 // Аналогично соединяет выражения равенства оператором &&.
-ValueType TDiagram::logicalAnd() {
-    ValueType result = equality();
+TData TDiagram::logicalAnd() {
+    TData result = equality();
     while (lookForward() == TAnd) {
         const int operation = lookForward();
         expect(operation);
-        result = semanticTree.binaryType(operation, result, equality());
+        TData right = equality();
+        if (result.type.kind == DataType::Unknown ||
+            right.type.kind == DataType::Unknown ||
+            semanticTree.getDataBinary(&result, &right, operation) == nullptr) {
+            result = {};
+        }
     }
     return result;
 }
 
 // Разбирает последовательность сравнений на равенство == и !=.
 // Операнды передаются уровню relation(), у которого приоритет выше.
-ValueType TDiagram::equality() {
-    ValueType result = relation();
+TData TDiagram::equality() {
+    TData result = relation();
     while (lookForward() == TEq || lookForward() == TNeq) {
         const int operation = lookForward();
         expect(operation);
-        result = semanticTree.binaryType(operation, result, relation());
+        TData right = relation();
+        if (result.type.kind == DataType::Unknown ||
+            right.type.kind == DataType::Unknown ||
+            semanticTree.getDataBinary(&result, &right, operation) == nullptr) {
+            result = {};
+        }
     }
     return result;
 }
 
 // Повторяет операторы <, <=, >, >= между арифметическими суммами.
-ValueType TDiagram::relation() {
-    ValueType result = addition();
+TData TDiagram::relation() {
+    TData result = addition();
     while (lookForward() == TLt || lookForward() == TLe ||
            lookForward() == TGt || lookForward() == TGe) {
         const int operation = lookForward();
         expect(operation);
-        result = semanticTree.binaryType(operation, result, addition());
+        TData right = addition();
+        if (result.type.kind == DataType::Unknown ||
+            right.type.kind == DataType::Unknown ||
+            semanticTree.getDataBinary(&result, &right, operation) == nullptr) {
+            result = {};
+        }
     }
     return result;
 }
 
 // Разбирает + и - после каждого произведения, соблюдая приоритет умножения.
-ValueType TDiagram::addition() {
-    ValueType result = multiplication();
+TData TDiagram::addition() {
+    TData result = multiplication();
     while (lookForward() == TPlus || lookForward() == TMinus) {
         const int operation = lookForward();
         expect(operation);
-        result = semanticTree.binaryType(operation, result, multiplication());
+        TData right = multiplication();
+        if (result.type.kind == DataType::Unknown ||
+            right.type.kind == DataType::Unknown ||
+            semanticTree.getDataBinary(&result, &right, operation) == nullptr) {
+            result = {};
+        }
     }
     return result;
 }
 
 // Разбирает *, /, % между унарными выражениями.
-ValueType TDiagram::multiplication() {
-    ValueType result = unary();
+TData TDiagram::multiplication() {
+    TData result = unary();
     while (lookForward() == TMult || lookForward() == TDiv ||
            lookForward() == TMod) {
         const int operation = lookForward();
-        expect(operation);
-        result = semanticTree.binaryType(operation, result, unary());
+        expect(operation); // продвигаем сканер дальше
+        TData right = unary();
+        if (result.type.kind == DataType::Unknown ||
+            right.type.kind == DataType::Unknown ||
+            semanticTree.getDataBinary(&result, &right, operation) == nullptr) {
+            result = {};
+        }
     }
     return result;
 }
 
 // Поглощает все префиксы !, +, - перед первичным выражением.
 // Например, в !-x цикл прочитает ! и -, а primary() -- x.
-ValueType TDiagram::unary() {
+TData TDiagram::unary() {
     if (lookForward() == TNot || lookForward() == TPlus ||
         lookForward() == TMinus) {
         const int operation = lookForward();
         expect(operation);
-        return semanticTree.unaryType(operation, unary());
+        TData operand = unary();
+        if (operand.type.kind == DataType::Unknown ||
+            semanticTree.getDataUnary(&operand, operation) == nullptr) {
+            return {};
+        }
+        return operand;
     }
     return primary();
 }
 
 // Развилка для константы, выражения в скобках и операнда-идентификатора.
 // Скобки вызывают expression() рекурсивно и завершаются обязательной ')'.
-ValueType TDiagram::primary() {
+TData TDiagram::primary() {
+    TData result{};
+
     const int first = lookForward();
     if (first == TConsInt) {
-        expect(TConsInt);
-        return {DataType::Int};
+        result.type.kind = DataType::Int;
+        result.value.DataAsInt = std::stoi(consume(TConsInt));
+        return result;
     } else if (first == TConsDouble) {
-        expect(TConsDouble);
-        return {DataType::Double};
+        result.type.kind = DataType::Double;
+        result.value.DataAsDouble = std::stod(consume(TConsDouble));
+        return result;
     } else if (first == TConsBool) {
-        expect(TConsBool);
-        return {DataType::Bool};
+        result.type.kind = DataType::Bool;
+        result.value.DataAsBool = consume(TConsBool) == "true";
+        return result;
     } else if (first == TLParen) {
         expect(TLParen);
-        const ValueType result = expression();
+        result = expression();
         expect(TRParen);
         return result;
     } else if (first == TIdent) {
@@ -508,15 +656,30 @@ ValueType TDiagram::primary() {
     }
 }
 
-
-ValueType TDiagram::operand() {
+TData TDiagram::operand() {
     Node* node = identifierPath();
+
     if (lookForward() == TLParen) {
         expect(TLParen);
         expect(TRParen);
-        return semanticTree.callType(node);
+
+        if (semanticTree.callType(node).kind != DataType::Unknown) {
+            sc->semanticError("вычисление результата вызова метода ещё не реализовано");
+        }
+        return {};
     }
-    return semanticTree.variableType(node);
+
+    if (node == nullptr ||
+        semanticTree.variableType(node).kind == DataType::Unknown) {
+        return {};
+        }
+
+    if (!node->initialized) {
+        sc->semanticError("переменная '" + node->id + "' не инициализирована");
+        return {};
+    }
+
+    return node->data;
 }
 
 

@@ -1,27 +1,183 @@
-class Meter {
-    double reading = 8;
-    bool enabled = true;
+
+class Reading {
+    int raw;
 };
 
-class Station {
-    Meter meter;
-    int serial = 7;
-
-
-    bool online() {
-        return true;
-    }
+class Channel {
+    Reading reading;
 };
 
 int main() {
-    Station station;
-    int Station;
-    Station st;
-    Meter backup;
-    double value = 0;
-    bool ready = false;
-    double z = 3.45;
-    int zs = z;
-    int i = 0;
-    return i;
+    Channel live;
+    live.reading.raw = 10;
+    int samples = 0;
+    for (samples = 0; samples < 2; samples = samples + 1) {
+        Channel backup;
+        backup.reading.raw = live.reading.raw + samples;
+        {
+            int samples = backup.reading.raw;
+            live.reading.raw = samples + 1;
+        }
+    }
+
+    live.reading.raw = backup.reading.raw + samples;
+    return live.reading.raw;
 }
+
+
+// Прежние проверки операций и приведения типов для отдельного запуска.
+/*
+int main() {
+    // Ожидаемые значения указаны в комментариях справа.
+
+    // Тест 1. Присваивание выражений со всеми операциями языка.
+    {
+        int sumValue = 0;
+        int differenceValue = 0;
+        int productValue = 0;
+        int quotientValue = 0;
+        int remainderValue = 0;
+        int unaryPlusValue = 0;
+        int unaryMinusValue = 0;
+        int nestedUnaryValue = 0;
+        int precedenceValue = 0;
+        int parenthesesValue = 0;
+        int associativityValue = 0;
+        int zeroNumerator = 0;
+        int zeroRemainder = 0;
+        int negativeQuotient = 0;
+        int negativeRemainder = 0;
+        bool equalValue = false;
+        bool notEqualValue = false;
+        bool lessValue = false;
+        bool lessEqualValue = false;
+        bool greaterValue = false;
+        bool greaterEqualValue = false;
+        bool equalFalse = false;
+        bool notEqualFalse = false;
+        bool lessFalse = false;
+        bool lessEqualFalse = false;
+        bool greaterFalse = false;
+        bool greaterEqualFalse = false;
+        bool notFalse = false;
+        bool notTrue = false;
+        bool andTrue = false;
+        bool andFalse = false;
+        bool orTrue = false;
+        bool orFalse = false;
+        bool logicalPrecedence = false;
+        bool leftDoubleAnd = false;
+        bool leftDoubleOr = false;
+        bool rightDoubleAnd = false;
+        bool notZeroDouble = false;
+        bool notNonzeroDouble = false;
+        int initializerValue = -(2 + 3) * 4; // -20
+
+        sumValue = 17 + 5; // 22
+        differenceValue = 17 - 5; // 12
+        productValue = 17 * 5; // 85
+        quotientValue = 17 / 5; // 3
+        remainderValue = 17 % 5; // 2
+        unaryPlusValue = +17; // 17
+        unaryMinusValue = -17; // -17
+        nestedUnaryValue = -(-17); // 17
+        precedenceValue = 2 + 3 * 4; // 14
+        parenthesesValue = (2 + 3) * 4; // 20
+        associativityValue = 20 / 2 / 2; // 5
+        zeroNumerator = 0 / 2; // 0
+        zeroRemainder = 0 % 2; // 0
+        negativeQuotient = -17 / 5; // -3
+        negativeRemainder = -17 % 5; // -2
+        equalValue = 17 == 17; // true
+        notEqualValue = 17 != 5; // true
+        lessValue = 5 < 17; // true
+        lessEqualValue = 5 <= 5; // true
+        greaterValue = 17 > 5; // true
+        greaterEqualValue = 17 >= 17; // true
+        equalFalse = 17 == 5; // false
+        notEqualFalse = 17 != 17; // false
+        lessFalse = 17 < 5; // false
+        lessEqualFalse = 17 <= 5; // false
+        greaterFalse = 5 > 17; // false
+        greaterEqualFalse = 5 >= 17; // false
+        notFalse = !false; // true
+        notTrue = !true; // false
+        andTrue = true && true; // true
+        andFalse = true && false; // false
+        orTrue = false || true; // true
+        orFalse = false || false; // false
+        logicalPrecedence = true || false && false; // true
+        leftDoubleAnd = 0.0 && true; // false
+        leftDoubleOr = 0.0 || false; // false
+        rightDoubleAnd = true && 0.0; // false
+        notZeroDouble = !0.0; // true
+        notNonzeroDouble = !-1.5; // false
+    }
+
+    // Тест 2. Приведение типов в выражениях и при присваивании.
+    {
+        double intDoubleSum = 0.0;
+        double doubleIntSum = 0.0;
+        int boolBoolSum = 0;
+        int boolIntSum = 0;
+        int intBoolSum = 0;
+        double boolDoubleSum = 0.0;
+        double doubleBoolSum = 0.0;
+        double doubleBoolDifference = 0.0;
+        double doubleIntDifference = 0.0;
+        double boolDoubleProduct = 0.0;
+        double intDoubleDivision = 0.0;
+        double doubleIntDivision = 0.0;
+        double boolDoubleDivision = 0.0;
+        int intBoolRemainder = 0;
+        int boolIntRemainder = 0;
+        bool intDoubleComparison = false;
+        bool doubleIntComparison = false;
+        double comparisonToDouble = 0.0;
+        int truncateToInt = 0;
+        double intDivisionToDouble = 0.0;
+        bool fractionToBool = false;
+        bool zeroToBool = false;
+        int unaryPlusBool = 0;
+        int unaryMinusBool = 0;
+        bool mixedNot = false;
+        bool boolDoubleEqual = false;
+        bool boolDoubleNotEqual = false;
+        double boolToDouble = 0.0;
+        double doubleIdentity = 0.0;
+        int initializerValue = -(2 + 3) * 4; // -20
+
+        intDoubleSum = 2 + 0.5; // 2.5
+        doubleIntSum = 0.5 + 2; // 2.5
+        boolBoolSum = true + true; // 2
+        boolIntSum = true + 4; // 5
+        intBoolSum = 4 + false; // 4
+        boolDoubleSum = true + 2.5; // 3.5
+        doubleBoolSum = 2.5 + true; // 3.5
+        doubleBoolDifference = 2.5 - true; // 1.5
+        doubleIntDifference = 2.5 - 1; // 1.5
+        boolDoubleProduct = true * 2.5; // 2.5
+        intDoubleDivision = 5 / 2.0; // 2.5
+        doubleIntDivision = 5.0 / 2; // 2.5
+        boolDoubleDivision = true / 2.0; // 0.5
+        intBoolRemainder = 8 % true; // 0
+        boolIntRemainder = true % 2; // 1
+        intDoubleComparison = 2 < 2.5; // true
+        doubleIntComparison = 2.5 >= 2; // true
+        comparisonToDouble = (2 < 3) + 0.5; // 1.5
+        truncateToInt = 3.9 + true; // 4
+        intDivisionToDouble = 5 / 2; // 2.0
+        fractionToBool = 0.25; // true
+        zeroToBool = 0.0; // false
+        unaryPlusBool = +true; // 1
+        unaryMinusBool = -true; // -1
+        mixedNot = !(2.5 - 2.5); // true
+        boolDoubleEqual = true == 1.0; // true
+        boolDoubleNotEqual = false != 0.0; // false
+        boolToDouble = true; // 1.0
+        doubleIdentity = 2.75; // 2.75
+    }
+
+    return 0;
+}
+*/

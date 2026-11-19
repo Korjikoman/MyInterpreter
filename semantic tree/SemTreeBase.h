@@ -1,5 +1,5 @@
-#ifndef LAB4_SEM_TREE_BASE_H
-#define LAB4_SEM_TREE_BASE_H
+#ifndef SEM_TREE_BASE_H
+#define SEM_TREE_BASE_H
 
 #include <iosfwd>
 #include <string>
@@ -9,17 +9,32 @@ struct Node;
 enum class ObjectType { Empty, Variable, Function, ClassType, ClassData };
 enum class DataType { Unknown, Int, Bool, Double, Class };
 
+union TDataValue {
+    int DataAsInt;
+    bool DataAsBool;
+    double DataAsDouble;
+
+};
+
+
 struct ValueType {
     DataType kind = DataType::Unknown;
-    Node* classType = nullptr; // для Class: ссылка на объявление конкретного класса
+    Node *classType = nullptr; // ссылка на объявление конкретного класса
+};
+
+struct TData {
+    ValueType type;
+    TDataValue value;
 };
 
 struct Node {
     std::string id;
     ObjectType objectType = ObjectType::Empty;
-    ValueType type;
+    TData data;
+
     bool complete = false; // все поля и заголовки методов класса уже прочитаны
     bool visible = true;   // повторное объявление не участвует в поиске имени
+    bool initialized = false; // позволяет отличить инициализированное значение от неинициализированного
 
     Node* up = nullptr;    // родитель
     Node* left = nullptr;  // следующее объявление В ТОЙ ЖЕ области
@@ -36,6 +51,7 @@ protected:
     static void printLevel(std::ostream& out, const Node* node, int depth);
 
 public:
+    Node* getRoot() const;
     SemTreeBase();
     virtual ~SemTreeBase();
     SemTreeBase(const SemTreeBase&) = delete;
@@ -49,16 +65,20 @@ public:
     Node* SetBlackRight(); // пустой служебный узел -- вход в область
 
     Node* FindUp(const std::string& id) const;
-    Node* FindUpOneLevel(const std::string& id) const;
     Node* FindRightDown(Node* owner, const std::string& id) const;
 
     // Сохранить возвращённый узел; при выходе восстановить current на него.
     Node* enterBlock();
     void enterScope(Node* owner);
-
+    void leaveScope(Node * owner);
     void copyMembers(const Node* source, Node* object);
     void printTree(std::ostream& out) const;
     static std::string typeName(ValueType type);
+
+    ValueType binaryType();
+
+    TData* getDataBinary(TData* t, TData* t1, int oper);
+    TData getDataUnary();
 };
 
 #endif

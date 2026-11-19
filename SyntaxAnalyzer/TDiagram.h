@@ -1,5 +1,5 @@
-#ifndef LAB4_TDIAGRAM_H
-#define LAB4_TDIAGRAM_H
+#ifndef TDIAGRAM_H
+#define TDIAGRAM_H
 
 #include "../LexicalAnalyzer/Scaner.h"
 #include "../semantic tree/SemTreeControl.h"
@@ -28,7 +28,7 @@ private:
     void declarator(ValueType declaredType);
 
     // Составной оператор, его элементы и отдельные операторы.
-    void block(bool reuseCurrentScope = false);
+    void block(Node * member);
     void blockElement();
     void statement();
     void assignment();
@@ -40,20 +40,22 @@ private:
     Node* identifierPath();
 
     // Выражение с уровнями приоритета операций.
-    ValueType expression();
-    ValueType logicalOr();
-    ValueType logicalAnd();
-    ValueType equality();
-    ValueType relation();
-    ValueType addition();
-    ValueType multiplication();
-    ValueType unary();
-    ValueType primary();
-    ValueType operand();
+    TData expression();
+    TData logicalOr();
+    TData logicalAnd();
+    TData equality();
+    TData relation();
+    TData addition();
+    TData multiplication();
+    TData unary();
+    TData primary();
+    TData operand();
 
     void expect(int expectedType);
     std::string consume(int expectedType);
 
+    void printSnapshot();
+    void assignValue(Node* variable, const TData& result);
     int lookForward(int offset = 0);
 
 public:
@@ -64,4 +66,4 @@ public:
     void printSemanticTree(std::ostream& out) const;
 };
 
-#endif // LAB4_TDIAGRAM_H
+#endif // TDIAGRAM_H

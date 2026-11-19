@@ -6,7 +6,6 @@
 #include <stdexcept>
 #include <string>
 
-namespace {
 
 // Ключевые слова распознаются после выделения обычного идентификатора.
 // true и false находятся в этой же таблице, но возвращают TConsBool.
@@ -28,8 +27,6 @@ bool isDigit(const char ch) {
 bool isIdentifierPart(const char ch) {
     return isLetter(ch) || isDigit(ch) || ch == '_';
 }
-
-} // namespace
 
 TScaner::TScaner(const char* fileName) {
     getData(fileName);
@@ -62,8 +59,7 @@ void TScaner::advance() {
 }
 
 void TScaner::printError(const char* message, const char* lexeme) const {
-    // Диагностика печатается в тот же поток, что и таблица лексем:
-    // так порядок строк не зависит от буферизации stdout/stderr.
+    // Диагностика печатается в тот же поток, что и таблица лексем
     std::cout << "Лексическая ошибка (строка " << tokenLine
               << ", столбец " << tokenColumn << "): " << message;
     if (lexeme != nullptr && lexeme[0] != '\0') {

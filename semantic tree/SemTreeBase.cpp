@@ -2,6 +2,8 @@
 
 #include <ostream>
 
+#include "../LexicalAnalyzer/defs.h"
+
 SemTreeBase::SemTreeBase() : root(new Node), current(root) {}
 
 SemTreeBase::~SemTreeBase() {
@@ -21,7 +23,7 @@ Node* SemTreeBase::SetLeft(const std::string& id, ObjectType objectType,
     Node* node = new Node;
     node->id = id;
     node->objectType = objectType;
-    node->type = type;
+    node->data.type = type;
     node->up = current;
     current->left = node;
     current = node;
@@ -45,19 +47,17 @@ void SemTreeBase::enterScope(Node* owner) {
     SetBlackRight();
 }
 
+void SemTreeBase::leaveScope(Node * owner) {
+    current = owner;
+    deleteTree(owner->right);
+    owner->right = nullptr;
+}
+
+
 Node* SemTreeBase::enterBlock() {
     Node* boundary = SetBlackLeft();
     SetBlackRight();
     return boundary;
-}
-
-Node* SemTreeBase::FindUpOneLevel(const std::string& id) const {
-    for (Node* node = current; node != nullptr; node = node->up) {
-        if (node->visible && node->objectType != ObjectType::Empty && node->id == id) return node;
-        // Правый переход означает границу области. Выше искать повторы нельзя.
-        if (node->up != nullptr && node->up->right == node) break;
-    }
-    return nullptr;
 }
 
 Node* SemTreeBase::FindRightDown(Node* owner, const std::string& id) const {
@@ -91,7 +91,7 @@ void SemTreeBase::copyMembers(const Node* source, Node* object) {
         Node* copy = new Node;
         copy->id = member->id;
         copy->objectType = member->objectType;
-        copy->type = member->type;
+        copy->data.type = member->data.type;
         copy->up = tail;
         tail->left = copy;
         tail = copy;
@@ -109,6 +109,8 @@ std::string SemTreeBase::typeName(ValueType type) {
         default: return "unknown";
     }
 }
+
+
 
 void SemTreeBase::printLevel(std::ostream& out, const Node* node, int depth) {
     for (; node != nullptr; node = node->left) {
@@ -135,13 +137,17 @@ void SemTreeBase::printLevel(std::ostream& out, const Node* node, int depth) {
                 break;
             case ObjectType::ClassType: out << "class " << node->id; break;
             case ObjectType::Function:
-                out << "метод/функция " << node->id << "() : " << typeName(node->type);
+                out << "метод/функция " << node->id << "() : " << typeName(node->data.type);
                 break;
-            default: out << node->id << " : " << typeName(node->type); break;
+            default: out << node->id << " : " << typeName(node->data.type); break;
         }
         out << '\n';
         if (node->right != nullptr) printLevel(out, node->right, depth + 1);
     }
+}
+
+Node * SemTreeBase::getRoot() const {
+    return this->root;
 }
 
 void SemTreeBase::printTree(std::ostream& out) const {

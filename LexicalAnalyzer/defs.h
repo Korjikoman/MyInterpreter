@@ -1,5 +1,5 @@
-#ifndef LAB4_DEFS_H
-#define LAB4_DEFS_H
+#ifndef DEFS_H
+#define DEFS_H
 
 #define MAX_TEXT 10000 // длина исходного текста вместе с завершающим '\0'
 #define MAX_LEX 100    // длина лексемы вместе с '\0'

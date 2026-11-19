@@ -1,5 +1,5 @@
-#ifndef LAB4_SCANER_H
-#define LAB4_SCANER_H
+#ifndef SCANER_H
+#define SCANER_H
 
 #include <cstddef>
 #include <string>
@@ -21,12 +21,11 @@ private:
     char next() const;
     void advance();
 
-    // Автомат игнорируемых символов. false -- незакрытый /* ...
+    // Автомат игнорируемых символов.
     bool skipIgnored(LEX lexeme);
 
 public:
     // Снимок позиции для предварительного просмотра лексемы.
-    // Одного uk недостаточно: Scaner меняет также строку и столбец.
     struct Position {
         std::size_t uk;
         int line;
@@ -40,7 +39,6 @@ public:
     // Выделяет ровно одну лексему: тип возвращает, а текст записывает в lexeme.
     int Scaner(LEX lexeme);
 
-    // Диагностика не завершает программу: main сможет показать все ошибки.
     void printError(const char* message, const char* lexeme) const;
 
     // Семантическая диагностика относится к последней прочитанной лексеме.
