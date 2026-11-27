@@ -10,10 +10,10 @@
 // Ключевые слова распознаются после выделения обычного идентификатора.
 // true и false находятся в этой же таблице, но возвращают TConsBool.
 const char* const KEYWORDS[MAX_KEYW] = {
-    "class", "int", "bool", "double", "for", "return", "main", "true", "false"
+    "class", "int", "bool", "double", "for", "return", "main", "true", "false", "if", "else"
 };
 const int KEYWORD_TYPES[MAX_KEYW] = {
-    TClass, TInt, TBool, TDouble, TFor, TReturn, TMain, TConsBool, TConsBool
+    TClass, TInt, TBool, TDouble, TFor, TReturn, TMain, TConsBool, TConsBool, TIf, TElse
 };
 
 bool isLetter(const char ch) {
@@ -59,7 +59,7 @@ void TScaner::advance() {
 }
 
 void TScaner::printError(const char* message, const char* lexeme) const {
-    // Диагностика печатается в тот же поток, что и таблица лексем
+    // Диагностика печатается в общий поток результатов анализа.
     std::cout << "Лексическая ошибка (строка " << tokenLine
               << ", столбец " << tokenColumn << "): " << message;
     if (lexeme != nullptr && lexeme[0] != '\0') {

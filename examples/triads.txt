@@ -1,0 +1,38 @@
+int calls = 0;
+
+class Counter {
+    int value = 1;
+
+    int next() {
+        calls = calls + 1;
+        value = value + 1;
+        if (value > 3) return value;
+        return value + 10;
+    }
+
+    int unused() {
+        return 123;
+    }
+};
+
+int main() {
+    Counter counter;
+    int number = 2;
+    bool enabled = number;       // int -> bool
+    double real = number;        // int -> double
+    int flag = enabled;          // bool -> int
+    double flagReal = enabled;   // bool -> double
+
+    real = (number + flag) * (real - 1.0);
+    if (enabled) number = counter.next();
+    else number = -number;
+
+    int i = 0;
+    for (i = 0; i < 3; i = i + 1) {
+        number = number + i;
+    }
+
+    bool skippedAnd = false && (counter.next() > 0);
+    bool skippedOr = true || (counter.next() > 0);
+    return number;
+}

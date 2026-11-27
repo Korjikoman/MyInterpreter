@@ -2,9 +2,12 @@
 #define SEM_TREE_BASE_H
 
 #include <iosfwd>
+#include <memory>
 #include <string>
+#include "../LexicalAnalyzer/Scaner.h"
 
 struct Node;
+struct SyntaxNode;
 
 enum class ObjectType { Empty, Variable, Function, ClassType, ClassData };
 enum class DataType { Unknown, Int, Bool, Double, Class };
@@ -24,17 +27,22 @@ struct ValueType {
 
 struct TData {
     ValueType type;
-    TDataValue value;
+    TDataValue value{};
+    std::shared_ptr<SyntaxNode> syntax; // выражение при компиляции; значение при интерпретации
 };
 
 struct Node {
     std::string id;
+    std::string codeName; // уникальное имя объявления в промежуточном коде
     ObjectType objectType = ObjectType::Empty;
     TData data;
 
     bool complete = false; // все поля и заголовки методов класса уже прочитаны
     bool visible = true;   // повторное объявление не участвует в поиске имени
     bool initialized = false; // позволяет отличить инициализированное значение от неинициализированного
+
+    TScaner::Position bodyPosition{}; // начало тела метода в исходном тексте
+    Node* methodOwner = nullptr;     // класс или конкретный объект для вызова
 
     Node* up = nullptr;    // родитель
     Node* left = nullptr;  // следующее объявление В ТОЙ ЖЕ области
@@ -51,6 +59,8 @@ protected:
     static void printLevel(std::ostream& out, const Node* node, int depth);
 
 public:
+    bool FlInt = true;
+
     Node* getRoot() const;
     SemTreeBase();
     virtual ~SemTreeBase();
@@ -72,6 +82,9 @@ public:
     void enterScope(Node* owner);
     void leaveScope(Node * owner);
     void copyMembers(const Node* source, Node* object);
+    // Освобождение временных областей требуется и после return (FlInt == false).
+    void clearScope(Node* owner);
+    void discardAfter(Node* anchor);
     void printTree(std::ostream& out) const;
     static std::string typeName(ValueType type);
 

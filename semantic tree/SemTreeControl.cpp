@@ -2,6 +2,7 @@
 
 
 bool SemTreeControl::checkVariableName(const std::string& id) const {
+    if (!FlInt) return false;
     bool border = false;
     for (const Node* node = current; node != nullptr; node = node->up) {
         // Классы объявляются на внешнем уровне и лежат на пути к корню.
@@ -11,13 +12,17 @@ bool SemTreeControl::checkVariableName(const std::string& id) const {
         }
         if (node->up != nullptr && node->up->right == node) border = true;
 
-        if (!border && node->visible && node->objectType != ObjectType::Empty && node->id == id) return false;
+        if (!border && node->visible && node->objectType != ObjectType::Empty && node->id == id) {
+            sc->semanticError("повторное объявление имени '" + id + "'");
+            return false;
+        }
 
     }
     return true;
 }
 
 Node* SemTreeControl::declareClass(const std::string& id) {
+    if (!FlInt) return nullptr;
     const bool visible = checkVariableName(id);
     Node* node = SetLeft(id, ObjectType::ClassType, {DataType::Class});
     node->visible = visible;
@@ -26,6 +31,7 @@ Node* SemTreeControl::declareClass(const std::string& id) {
 }
 
 Node* SemTreeControl::declareVariable(const std::string& id, ValueType type) {
+    if (!FlInt) return nullptr;
     const bool visible = checkVariableName(id);
     if (type.kind == DataType::Class && !type.classType->complete) {
         sc->semanticError("нельзя создать объект незавершённого класса '" + type.classType->id + "'");
@@ -40,6 +46,7 @@ Node* SemTreeControl::declareVariable(const std::string& id, ValueType type) {
 }
 
 Node* SemTreeControl::declareFunction(const std::string& id, ValueType resultType) {
+    if (!FlInt) return nullptr;
     const bool visible = checkVariableName(id);
     Node* node = SetLeft(id, ObjectType::Function, resultType);
     node->visible = visible;
@@ -47,12 +54,14 @@ Node* SemTreeControl::declareFunction(const std::string& id, ValueType resultTyp
 }
 
 Node* SemTreeControl::requireName(const std::string& id) const {
+    if (!FlInt) return nullptr;
     Node* node = FindUp(id);
     if (node == nullptr) sc->semanticError("имя '" + id + "' не объявлено или недоступно");
     return node;
 }
 
 ValueType SemTreeControl::namedType(const std::string& id) const {
+    if (!FlInt) return {};
     Node* node = requireName(id);
     if (node == nullptr) return {};
     if (node->objectType != ObjectType::ClassType) {
@@ -63,6 +72,7 @@ ValueType SemTreeControl::namedType(const std::string& id) const {
 }
 
 Node* SemTreeControl::requireMember(Node* object, const std::string& id) const {
+    if (!FlInt) return nullptr;
     if (object == nullptr || object->data.type.kind == DataType::Unknown) return nullptr;
     if (object->objectType != ObjectType::ClassData) {
         sc->semanticError("слева от точки требуется объект класса: '" + object->id + "'");
@@ -75,6 +85,7 @@ Node* SemTreeControl::requireMember(Node* object, const std::string& id) const {
 }
 
 ValueType SemTreeControl::variableType(Node* node) const {
+    if (!FlInt) return {};
     if (node == nullptr) return {};
     if (node->objectType != ObjectType::Variable && node->objectType != ObjectType::ClassData) {
         sc->semanticError("'" + node->id + "' не является переменной или полем");
@@ -84,6 +95,7 @@ ValueType SemTreeControl::variableType(Node* node) const {
 }
 
 ValueType SemTreeControl::callType(Node* node) const {
+    if (!FlInt) return {};
     if (node == nullptr) return {};
     if (node->objectType != ObjectType::Function) {
         sc->semanticError("'" + node->id + "' не является методом");
@@ -98,6 +110,7 @@ bool SemTreeControl::isScalar(ValueType type) {
 }
 
 ValueType SemTreeControl::unaryType(int operation, ValueType operand) const {
+    if (!FlInt) return {};
     if (operand.kind == DataType::Unknown) return {};
     if (!isScalar(operand)) {
         sc->semanticError("унарная операция недопустима для класса");
@@ -109,6 +122,7 @@ ValueType SemTreeControl::unaryType(int operation, ValueType operand) const {
 }
 
 ValueType SemTreeControl::binaryType(int operation, ValueType left, ValueType right) const {
+    if (!FlInt) return {};
     if (left.kind == DataType::Unknown || right.kind == DataType::Unknown) return {};
     if (!isScalar(left) || !isScalar(right)) {
         sc->semanticError("операция " + std::string(tokenTypeName(operation)) +
@@ -131,6 +145,7 @@ ValueType SemTreeControl::binaryType(int operation, ValueType left, ValueType ri
 }
 
 TData * SemTreeControl::getDataUnary(TData* t1, int oper) {
+    if (!FlInt) return nullptr;
     ValueType resultType = unaryType(oper, t1->type);
     if (resultType.kind == DataType::Unknown) return nullptr;
 
@@ -218,6 +233,7 @@ TData * SemTreeControl::getDataUnary(TData* t1, int oper) {
 }
 
 TData * SemTreeControl::getDataBinary(TData* t1, TData* t2, int oper) {
+    if (!FlInt) return nullptr;
     ValueType resultType = binaryType(oper, t1->type, t2->type);
     if (resultType.kind == DataType::Unknown) return nullptr;
     int resultInt = 0;
@@ -336,7 +352,7 @@ TData * SemTreeControl::getDataBinary(TData* t1, TData* t2, int oper) {
                     break;
                 }
                 case DataType::Bool: {
-                    resultBool = rightBool * leftBool;
+                    resultBool = rightBool && leftBool;
                     break;
                 }
                 case DataType::Double: {
@@ -521,6 +537,7 @@ TData * SemTreeControl::getDataBinary(TData* t1, TData* t2, int oper) {
 }
 
 void SemTreeControl::checkAssignment(ValueType target, ValueType source) const {
+    if (!FlInt) return;
     if (target.kind == DataType::Unknown || source.kind == DataType::Unknown) return;
     if (isScalar(target) && isScalar(source)) {
         if (target.kind == DataType::Int && source.kind == DataType::Double) {
@@ -534,11 +551,13 @@ void SemTreeControl::checkAssignment(ValueType target, ValueType source) const {
 }
 
 void SemTreeControl::checkCondition(ValueType type) const {
+    if (!FlInt) return;
     if (type.kind != DataType::Unknown && !isScalar(type))
-        sc->semanticError("условие for должно приводиться к bool, получено " + typeName(type));
+        sc->semanticError("условие должно приводиться к bool, получено " + typeName(type));
 }
 
 void SemTreeControl::checkReturn(Node* function, ValueType type) const {
+    if (!FlInt) return;
     if (function == nullptr) {
         sc->semanticError("return допустим только внутри метода или main");
         return;
@@ -547,7 +566,8 @@ void SemTreeControl::checkReturn(Node* function, ValueType type) const {
 }
 
 void SemTreeControl::checkFunctionEnd(Node* function, bool returnsValue) const {
+    if (!FlInt) return;
     // main в C++ может закончиться без return: подразумевается return 0.
-    if (function->id != "main" && !returnsValue)
+    if (function != nullptr && function->id != "main" && !returnsValue)
         sc->semanticError("метод '" + function->id + "' должен возвращать значение через return");
 }

@@ -20,6 +20,7 @@ void SemTreeBase::deleteTree(Node* node) {
 
 Node* SemTreeBase::SetLeft(const std::string& id, ObjectType objectType,
                            ValueType type) {
+    if (!FlInt) return nullptr;
     Node* node = new Node;
     node->id = id;
     node->objectType = objectType;
@@ -35,6 +36,7 @@ Node* SemTreeBase::SetBlackLeft() {
 }
 
 Node* SemTreeBase::SetBlackRight() {
+    if (!FlInt) return nullptr;
     Node* node = new Node;
     node->up = current;
     current->right = node;
@@ -43,24 +45,28 @@ Node* SemTreeBase::SetBlackRight() {
 }
 
 void SemTreeBase::enterScope(Node* owner) {
+    if (!FlInt || owner == nullptr) return;
     current = owner;
     SetBlackRight();
 }
 
 void SemTreeBase::leaveScope(Node * owner) {
+    if (!FlInt || owner == nullptr) return;
+    // Поиск имён идёт вверх от current, поэтому закрытый блок больше не виден.
+    // Его узлы сохраняются для итогового вывода и удаляются деструктором дерева.
     current = owner;
-    deleteTree(owner->right);
-    owner->right = nullptr;
 }
 
 
 Node* SemTreeBase::enterBlock() {
+    if (!FlInt) return nullptr;
     Node* boundary = SetBlackLeft();
     SetBlackRight();
     return boundary;
 }
 
 Node* SemTreeBase::FindRightDown(Node* owner, const std::string& id) const {
+    if (!FlInt || owner == nullptr) return nullptr;
     // Идём только по цепочке членов. В локальные данные методов не заходим.
     for (Node* node = owner->right; node != nullptr; node = node->left) {
         if (node->visible && node->objectType != ObjectType::Empty && node->id == id) return node;
@@ -69,20 +75,30 @@ Node* SemTreeBase::FindRightDown(Node* owner, const std::string& id) const {
 }
 
 Node* SemTreeBase::FindUp(const std::string& id) const {
-    for (Node* node = current; node != nullptr; node = node->up) {
+    if (!FlInt) return nullptr;
+    for (Node* node = current; node != nullptr;) {
         // Тела методов разбираются после всех заголовков класса.
         // Поэтому внутри метода видны и поля/методы, записанные ниже него.
         if (node->objectType == ObjectType::Empty && node->up != nullptr &&
-            node->up->objectType == ObjectType::ClassType && node->up->complete) {
+            ((node->up->objectType == ObjectType::ClassType && node->up->complete) ||
+             node->up->objectType == ObjectType::ClassData)) {
             Node* member = FindRightDown(node->up, id);
             if (member != nullptr) return member;
+            if (node->up->objectType == ObjectType::ClassData) {
+                // После полей объекта виден контекст описания класса, а не локальные
+                // переменные места вызова метода.
+                node = node->up->data.type.classType->up;
+                continue;
+            }
         }
         if (node->visible && node->objectType != ObjectType::Empty && node->id == id) return node;
+        node = node->up;
     }
     return nullptr;
 }
 
 void SemTreeBase::copyMembers(const Node* source, Node* object) {
+    if (!FlInt) return;
     object->right = new Node;
     object->right->up = object;
     Node* tail = object->right;
@@ -90,14 +106,31 @@ void SemTreeBase::copyMembers(const Node* source, Node* object) {
         if (!member->visible || member->objectType == ObjectType::Empty) continue;
         Node* copy = new Node;
         copy->id = member->id;
+        copy->codeName = member->codeName;
         copy->objectType = member->objectType;
-        copy->data.type = member->data.type;
+        copy->data = member->data;
+        copy->initialized = member->objectType != ObjectType::Function && member->initialized;
+        copy->bodyPosition = member->bodyPosition;
+        copy->methodOwner = member->objectType == ObjectType::Function ? object : nullptr;
         copy->up = tail;
         tail->left = copy;
         tail = copy;
         if (member->objectType == ObjectType::ClassData) copyMembers(member, copy);
         // Тело метода хранится у объявления класса, копируется только заголовок.
     }
+}
+
+void SemTreeBase::clearScope(Node* owner) {
+    if (owner == nullptr) return;
+    deleteTree(owner->right);
+    owner->right = nullptr;
+}
+
+void SemTreeBase::discardAfter(Node* anchor) {
+    if (anchor == nullptr) return;
+    deleteTree(anchor->left);
+    anchor->left = nullptr;
+    current = anchor;
 }
 
 std::string SemTreeBase::typeName(ValueType type) {
@@ -140,6 +173,22 @@ void SemTreeBase::printLevel(std::ostream& out, const Node* node, int depth) {
                 out << "метод/функция " << node->id << "() : " << typeName(node->data.type);
                 break;
             default: out << node->id << " : " << typeName(node->data.type); break;
+        }
+        if ((node->objectType == ObjectType::Variable || node->objectType == ObjectType::Function)
+            && node->initialized) {
+            switch (node->data.type.kind) {
+                case DataType::Int:
+                    out << " = " << node->data.value.DataAsInt;
+                    break;
+                case DataType::Bool:
+                    out << " = " << (node->data.value.DataAsBool ? "true" : "false");
+                    break;
+                case DataType::Double:
+                    out << " = " << node->data.value.DataAsDouble;
+                    break;
+                default:
+                    break;
+            }
         }
         out << '\n';
         if (node->right != nullptr) printLevel(out, node->right, depth + 1);

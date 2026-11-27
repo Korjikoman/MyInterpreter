@@ -1,0 +1,52 @@
+int calls = 0;
+int unusedCalls = 0;
+
+
+
+class Counter {
+    int value = 1;
+
+    int run() {
+        calls = calls + 1;
+        int i = 0;
+        for (i = 0; i < 3; i = i + 1) {
+            if (i < 2) value = value + 1;
+            else value = value + 2;
+        }
+        return value;
+        value = 999;
+    }
+
+    int unused() {
+        unusedCalls = unusedCalls + 1;
+        return 0;
+    }
+};
+
+int main() {
+    Counter a;
+    Counter b;
+    int result = a.run();
+    if (false) {
+        if (true) result = 100;
+    } else result = result + 1;
+
+    int i = 0;
+    for (i = 0; false; i = i + 1) result = 200;
+    bool shortAnd = false && (a.run() > 0);
+    bool shortOr = true || (a.run() > 0);
+    int first = a.value;
+    int second = b.value;
+    result = 300;
+    return result;
+}
+
+/*
+int main() {
+    int b = 14;
+    int i = 0;
+    for (i = 0; i < 10; i = i + 1) {
+        b = b * 2;
+    }
+}
+*/

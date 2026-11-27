@@ -3,7 +3,7 @@
 
 #define MAX_TEXT 10000 // длина исходного текста вместе с завершающим '\0'
 #define MAX_LEX 100    // длина лексемы вместе с '\0'
-#define MAX_KEYW 9     // 7 ключевых слов + true и false
+#define MAX_KEYW 11    // ключевые слова, включая if, else, true и false
 
 typedef char LEX[MAX_LEX];
 typedef char TypeMod[MAX_TEXT];
@@ -16,6 +16,8 @@ typedef char TypeMod[MAX_TEXT];
 #define TFor 5
 #define TReturn 6
 #define TMain 7
+#define TIf 8
+#define TElse 9
 
 // Идентификаторы и константы.
 #define TIdent 20
@@ -63,6 +65,8 @@ inline const char* tokenTypeName(const int type) {
         case TFor: return "TFor";
         case TReturn: return "TReturn";
         case TMain: return "TMain";
+        case TIf: return "TIf";
+        case TElse: return "TElse";
         case TIdent: return "TIdent";
         case TConsInt: return "TConsInt";
         case TConsBool: return "TConsBool";
